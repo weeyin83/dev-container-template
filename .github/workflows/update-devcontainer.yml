@@ -1,0 +1,53 @@
+name: Monthly dev container updates
+
+on:
+  schedule:
+    - cron: '17 9 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: monthly-devcontainer-updates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Install current stable Dev Containers CLI
+        run: npm install --global @devcontainers/cli
+      - name: Test version updater
+        run: node --test scripts/update-devcontainer.test.mjs
+      - name: Update stable tools and feature lockfile
+        run: |
+          node scripts/update-devcontainer.mjs
+          devcontainer upgrade --workspace-folder .
+          devcontainer outdated --workspace-folder .
+      - name: Build container and run creation smoke checks
+        run: devcontainer up --workspace-folder . --build-no-cache
+      - name: Open or update maintenance pull request
+        uses: peter-evans/create-pull-request@v8.1.3
+        with:
+          branch: maintenance/devcontainer-updates
+          delete-branch: true
+          add-paths: |
+            .devcontainer/devcontainer.json
+            .devcontainer/devcontainer-lock.json
+          commit-message: 'chore: update dev container tools and features'
+          title: 'chore: update dev container tools and features'
+          body: |
+            Monthly stable tool and feature updates.
+
+            The container build and its post-create CLI/PowerShell smoke checks passed.
+            Review and merge, then rebuild existing containers to apply the updates.
+            No pull request is created when the tracked versions are unchanged.

@@ -26,6 +26,8 @@ Copy `.devcontainer`, `.vscode`, `scripts`, and `.gitattributes` from this folde
 into the root of your repository, and commit them. Merge with existing files rather
 than replacing project-specific configuration. Keep this README as setup
 documentation, or copy its relevant sections into the project's README.
+For monthly maintenance PRs, also copy `.github/workflows/update-devcontainer.yml`
+and `.github/dependabot.yml` and complete the Actions setup below.
 
 No project-specific tasks or deployment commands run automatically. This template
 does not sign in, deploy resources, or copy credentials.
@@ -115,6 +117,14 @@ its token or commit one. Azure authentication is separate:
 az login --use-device-code
 ```
 
+Copilot and Copilot Chat are already requested in
+`.devcontainer/devcontainer.json`; `.vscode/extensions.json` also recommends them
+for WSL. In VS Code, confirm **GitHub Copilot** and **GitHub Copilot Chat** are
+installed and enabled in Extensions, then sign into a GitHub account with Copilot
+access. If an existing container predates this configuration, rebuild it or install
+the extensions from Extensions. This configures editor support, not a standalone
+Copilot CLI, subscription, or offline AI service.
+
 PowerShell and PSScriptAnalyzer are installed once at image build time using the
 official PowerShell dev container feature. The module is installed for all users;
 no module installation or update runs when opening a terminal. Its VS Code
@@ -200,18 +210,67 @@ Azure CLI to the standalone Bicep binary on PATH. Codespaces receives the same
 defaults through `remoteEnv`. These defaults do not block deliberate downloads.
 Install any additional Azure CLI extensions explicitly while online.
 
-The initial template deliberately selects current tool releases, not a claimed
-fixed version set. Feature major tags and the base-image tag can change; existing
-WSL installations and stopped Codespaces retain their installed tools until updated.
-If reproducibility matters, pin the base image by digest, feature versions and
-individual tool versions, and track corresponding WSL package versions. Codespaces
-and WSL share the core infrastructure toolset, not guaranteed byte-identical
-installations; PowerShell/PSScriptAnalyzer are dev-container-only additions.
+The dev container pins stable Azure CLI, Bicep, GitHub CLI, PowerShell and Terraform
+versions in `.devcontainer/devcontainer.json`. The adjacent
+`devcontainer-lock.json` records exact feature versions and digests. The Ubuntu
+24.04 image tag and PSScriptAnalyzer module remain floating, so this is not a
+byte-for-byte reproducible image. Ubuntu major-version migrations are deliberate:
+the WSL installer currently supports Ubuntu 24.04 only. Codespaces and WSL share
+the core infrastructure toolset, not guaranteed identical versions;
+PowerShell/PSScriptAnalyzer are dev-container-only additions.
 
 To update WSL tools deliberately while online, rerun the installer. For Codespaces,
-rebuild the container to resolve current versions. Neither process upgrades tools
-on ordinary project startup. If vendor repositories are already configured on your
+merge version updates and use **Codespaces: Rebuild Container** (or **Dev
+Containers: Rebuild Container Without Cache** locally) to apply them. Use a full
+rebuild when refreshing floating image/module dependencies. Neither process
+upgrades tools on ordinary project startup.
+If vendor repositories are already configured on your
 WSL installation, inspect/merge duplicate repository entries before running setup.
+
+### Monthly maintenance
+
+`.github/workflows/update-devcontainer.yml` runs on the first day of each month at
+09:17 UTC, or manually through **Actions > Monthly dev container updates > Run
+workflow**. It:
+
+1. Queries official GitHub stable releases and updates the five tool version pins.
+2. Uses the current stable Dev Containers CLI to refresh the feature lockfile
+   within the configured feature major versions.
+3. Builds the container without cached build layers and runs its existing
+   post-create CLI and PowerShell/PSScriptAnalyzer smoke checks.
+4. Opens or updates one `maintenance/devcontainer-updates` pull request only when
+   tracked versions changed. Failed updates/builds fail the workflow rather than
+   opening a success-shaped PR.
+
+Dependabot separately checks the workflow's GitHub Actions versions monthly.
+VS Code manages extension updates, including Copilot; those are not pinned here.
+PSScriptAnalyzer and base-image contents refresh on a full rebuild; their changes
+alone do not create a version-update PR. This does not update existing WSL
+installations or running containers and never automatically merges changes.
+
+To activate maintenance, commit and merge these files into the default branch.
+Enable GitHub Actions and **Settings > Actions > General > Workflow permissions >
+Allow GitHub Actions to create and approve pull requests**. No personal token or
+extra secret is required. Repository/organization policies must allow the actions
+and requested write permissions. Scheduled workflows run from the default branch,
+may be delayed, and GitHub can disable schedules in public repositories after
+60 days without activity; re-enable them in Actions if needed. Review failed-run
+notifications. Container builds consume Actions minutes.
+
+For a manual refresh outside Actions, with Node.js 24 and npm available:
+
+```bash
+npm install --global @devcontainers/cli
+node --test scripts/update-devcontainer.test.mjs
+node scripts/update-devcontainer.mjs
+devcontainer upgrade --workspace-folder .
+devcontainer outdated --workspace-folder .
+```
+
+Node.js is maintenance tooling, not an additional dev container feature. The
+version updater fails on unavailable APIs or unexpected release tags rather than
+retaining stale versions silently. Build/rebuild with Docker or Codespaces to
+validate the updated container before merging.
 
 ## References
 

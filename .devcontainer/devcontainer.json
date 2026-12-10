@@ -3,18 +3,19 @@
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     "ghcr.io/devcontainers/features/azure-cli:1": {
-      "version": "latest",
-      "installBicep": true
+      "version": "2.94.1",
+      "installBicep": true,
+      "bicepVersion": "v0.49.2"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {
-      "version": "latest"
+      "version": "2.106.1"
     },
     "ghcr.io/devcontainers/features/powershell:2": {
-      "version": "latest",
+      "version": "7.7.1",
       "modules": "PSScriptAnalyzer"
     },
     "ghcr.io/devcontainers/features/terraform:1": {
-      "version": "latest",
+      "version": "1.17.3",
       "tflint": "none",
       "terragrunt": "none",
       "installSentinel": false,
@@ -31,7 +32,9 @@
     "AZURE_BICEP_USE_BINARY_FROM_PATH": "true"
   },
   "postCreateCommand": "bash .devcontainer/setup-user.sh && bash scripts/check-tools.sh && pwsh -NoLogo -NoProfile -NonInteractive -File scripts/check-powershell.ps1",
-  "forwardPorts": [5500],
+  "forwardPorts": [
+    5500
+  ],
   "portsAttributes": {
     "5500": {
       "label": "HTML Live Server",
